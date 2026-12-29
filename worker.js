@@ -1,10 +1,9 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
-import { env } from "cloudflare:workers";
 import { z } from "zod";
 
-async function getOpenverseToken() {
+async function getOpenverseToken(env) {
   if (!env.OPENVERSE_CLIENT_ID || !env.OPENVERSE_CLIENT_SECRET) {
     throw new Error(
       "Openverse credentials are missing from Cloudflare Secrets."
@@ -45,7 +44,7 @@ async function getOpenverseToken() {
   return data.access_token;
 }
 
-function createServer() {
+function createServer(env) {
   const server = new McpServer({
     name: "AUREVYN",
     version: "1.2.0"
@@ -78,7 +77,7 @@ function createServer() {
     },
     async ({ query, page_size = 5 }) => {
       try {
-        const token = await getOpenverseToken();
+        const token = await getOpenverseToken(env);
 
         const url = new URL(
           "https://api.openverse.org/v1/audio/"
@@ -157,7 +156,7 @@ function createServer() {
 
 export default {
   fetch(request, workerEnv, ctx) {
-    return createMcpHandler(createServer)(
+    return createMcpHandler(() => createServer(workerEnv))(
       request,
       workerEnv,
       ctx
