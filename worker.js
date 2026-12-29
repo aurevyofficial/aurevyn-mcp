@@ -56,13 +56,17 @@ function createServer(env) {
       description: "Check whether the AUREVYN MCP server is running."
     },
     async () => ({
-      content: [
-        {
-          type: "text",
-          text: "AUREVYN MCP server is online and responding."
-        }
-      ]
-    })
+  content: [
+    {
+      type: "text",
+      text: JSON.stringify({
+        server: "online",
+        openverse_client_id_present: Boolean(env.OPENVERSE_CLIENT_ID),
+        openverse_client_secret_present: Boolean(env.OPENVERSE_CLIENT_SECRET)
+      }, null, 2)
+    }
+  ]
+})
   );
 
   server.registerTool(
