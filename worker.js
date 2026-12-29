@@ -1,12 +1,54 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
+import { env } from "cloudflare:workers";
 import { z } from "zod";
+
+async function getOpenverseToken() {
+  if (!env.OPENVERSE_CLIENT_ID || !env.OPENVERSE_CLIENT_SECRET) {
+    throw new Error(
+      "Openverse credentials are missing from Cloudflare Secrets."
+    );
+  }
+
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: env.OPENVERSE_CLIENT_ID,
+    client_secret: env.OPENVERSE_CLIENT_SECRET
+  });
+
+  const response = await fetch(
+    "https://api.openverse.org/v1/auth_tokens/token/",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json"
+      },
+      body
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Openverse token error (${response.status}): ${errorText}`
+    );
+  }
+
+  const data = await response.json();
+
+  if (!data.access_token) {
+    throw new Error("Openverse did not return an access token.");
+  }
+
+  return data.access_token;
+}
 
 function createServer() {
   const server = new McpServer({
     name: "AUREVYN",
-    version: "1.1.0"
+    version: "1.2.0"
   });
 
   server.registerTool(
@@ -28,7 +70,7 @@ function createServer() {
     "openverse_search_audio",
     {
       description:
-        "Search Openverse for openly licensed audio, music and sound effects. Returns titles, creators, audio links and licence information.",
+        "Search Openverse for openly licensed music and sound effects. Returns titles, creators, duration, licence information and audio links.",
       inputSchema: {
         query: z.string().min(1).max(200),
         page_size: z.number().int().min(1).max(10).optional()
@@ -36,6 +78,8 @@ function createServer() {
     },
     async ({ query, page_size = 5 }) => {
       try {
+        const token = await getOpenverseToken();
+
         const url = new URL(
           "https://api.openverse.org/v1/audio/"
         );
@@ -45,16 +89,19 @@ function createServer() {
 
         const response = await fetch(url.toString(), {
           headers: {
-            Accept: "application/json"
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`
           }
         });
 
         if (!response.ok) {
+          const errorText = await response.text();
+
           return {
             content: [
               {
                 type: "text",
-                text: `Openverse API error: ${response.status}`
+                text: `Openverse search error (${response.status}): ${errorText}`
               }
             ],
             isError: true
@@ -109,10 +156,10 @@ function createServer() {
 }
 
 export default {
-  fetch(request, env, ctx) {
+  fetch(request, workerEnv, ctx) {
     return createMcpHandler(createServer)(
       request,
-      env,
+      workerEnv,
       ctx
     );
   }
