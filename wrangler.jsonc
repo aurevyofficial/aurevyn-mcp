@@ -1,0 +1,10 @@
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aurevyn-mcp",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-29",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ]
+}
